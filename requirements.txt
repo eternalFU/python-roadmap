@@ -1,0 +1,11 @@
+# 现在只用标准库，暂时留空
+# 学到哪天再往这里加，不要一次装一堆用不上的
+
+# D5 起逐步放开：
+# fastapi>=0.115
+# uvicorn[standard]>=0.30
+# pydantic>=2.7
+# pytest>=8.0
+# httpx>=0.27
+# sqlalchemy>=2.0
+# python-dotenv>=1.0
