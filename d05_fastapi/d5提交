@@ -1,0 +1,143 @@
+A1:返回"{"a":1}"，是str
+A2:1.错在用的是a方式读写文件，这样是在文件后面写，会重复写入，应该改成w，2.错在写入时用的是str转成字符串，这样下次会读不出文件里的数据，应该用json.dump()转化成json格式写入
+A3:单引号的json.load无法读取，会报错JsonDecodeError,双引号的会正常执行，读取字典{'a':1}
+A4:正常文字会乱码，生僻字之类的可能会直接报错
+A5:json.dump把内存对象转化为文件里的json数据，作用于文件，json.dumps把内存对象转化为字符串，例如作用于数据库的时候
+A6:抛出JsonDecodeError错误，因为""无法被json.dump转化
+    except JsonDecodeError:
+        print("文件为空或数据损坏")
+        return []
+B1:
+def load():
+    try:
+        with open(DATA_FILE,encoding="utf-8") as f:
+        return json.load(f)
+    except FileNotFoundError:
+        print("文件不存在:)
+        return []
+    except JsonDecodeError:
+        print("文件为空或损坏“)
+        return []
+def save(records):
+    with open(DATA_FILE,"w",encoding="utf-8") as f:
+        return json.dump(records,f,ensure_ascii=False,indent=2)
+
+B2:
+{"a":[1,2],"b":true,"c":null}
+bool
+NoneType
+{"a": [1, 2], "b": true, "c": null}
+{"a": [1, 2], "b": true, "c": null}
+
+B3:
+import json
+
+with open("data.json",encoding="utf-8") as f:
+    records = json.load(f)
+#1.
+print(records[1]["age"])
+#2.
+records.append({"name":"王五","age":31})
+#3.
+with open("data.json","w",encoding="utf-8") as f:
+    json.dump(records,f,ensure_ascii=False,indent=2)
+
+C1:
+main指的是main.py文件，app是创建的Fastapi对象，uvicorn server:api --reload
+
+C2:
+会报错，状态码是400，因为传输的数据类型与所需类型不同，即数据类型不符
+
+C3:
+假如用户想访问/records/total,系统会判定为toal不符合index所需是int类型，从而返回状态码400错误
+改进方法:把total路由写到get_record前面，或者修改get_record对应路由的路径，例如改成/record/{index}
+
+C4:
+import json
+
+from fastapi import FastAPI
+
+app = FastAPI()
+data_file = "data.json"
+
+@app.post("/records")
+def add(record: dict):
+    try:
+        with open(data_file,encoding="utf-8") as f:
+            records = json.load(f)
+    except FileNotFoundError:
+        records = []
+    records.append(record)
+    with open(data_file,"w",encoding="utf-8") as f:
+        json.dump(records,f,ensure_ascii=False,indent=2)
+    return {"ok": True}
+
+C5:
+raise会抛出一个404状态码显示在屏幕上，告诉浏览器错误信息，并终止后续内容的执行
+return只会返回detail
+
+D1:
+#storage.py
+import json
+from json import JSONDecodeError
+
+data_file = "data.json"
+def load():
+    try:
+        with open(data_file,encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        print("文件不存在，已创建新文件")
+        return []
+    except JSONDecodeError:
+        print("文件空白或损坏")
+        return []
+
+def save(records):
+    with open(data_file,"w",encoding="utf-8") as f:
+        json.dump(records,f,ensure_ascii=False,indent=2)
+
+#models.py
+from pydantic import BaseModel
+
+class RecordIn(BaseModel):
+    amount:float
+    note:str = ""
+
+#main.py
+from fastapi import FastAPI, HTTPException
+from models import RecordIn
+from storage import save,load
+
+app = FastAPI()
+
+@app.get("/records")
+def get_records():
+    return load()
+
+@app.post("/records")
+def post_records(records:RecordIn):
+    all_records = load()
+    try:
+        all_records.append(records.model_dump())
+        save(all_records)
+    except TypeError:
+        status = False
+        print("格式错误")
+    else:
+        status = True
+        return 201,f'"ok":{status},"count":{len(all_records)}'
+
+@app.get("/records/total")
+def total():
+    return sum(x["amount"] for x in load())
+
+@app.delete("/records/{index}")
+def delete_records(index:int):
+    records = load()
+    if index < 0 or index >=len(records):
+        raise HTTPException(status_code=404,detail="下标超出范围")
+    else:
+        del records[index]
+        save(records)
+    return 200,'"ok":true'

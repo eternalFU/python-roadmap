@@ -1,0 +1,151 @@
+A1:
+返回2行，id=1，amount=-35.5，note="午饭",id=4，amount=-8.0，note="午饭"
+A2:
+返回2行
+A3:
+返回amount小于0的行数，即返回3
+A4:
+id=2，amount=-16.5，note="晚饭",id=3，amount=100.0，note="工资"
+A5:
+返回id=1，amount=-35.5，id=2，amount=-16.5，note="晚饭"，因为这个代码是根据amount从小到大排序，再根据limit=2，只取前两项
+A6:
+1.错，假如id不是主键，不唯一也不是默认逐渐增加的，那order by id前后可能就是不一样的，因此取值也是不一样的
+2.错，数据库里id过大只会查找不到对应数据，导致修改行数为0，不会报错
+3.错，传入参数"饭"只会找note="饭"的数据，要匹配到"午饭"需要传入参数"%饭"或"%饭%"
+
+B1:
+SELECT * FROM records WHERE note LIKE "%饭%" and amount < 0 ORDER BY id DESC;
+B2:
+SELECT COUNT(*) FROM records WHERE note LIKE "%饭%" and amount < 0 ORDER BY id DESC;
+B3:
+SELECT * FROM records ORDER BY id LIMIT 10 OFFSET 20;
+B4:
+INSERT INTO records (amounts,note) VALUES (-20.5,"下午茶");
+B5:
+SELECT * FROM records WHERE id=3
+UPDATE records SET amount=88.8,note='奖金' WHERE id=3
+
+C1:
+不写没有排序的话，数据库顺序乱的话，可能会出现重复的分页
+C2:
+返回已影响0条，根据SELECT返回的COUNT(*)的数量是否为0
+C3:
+用f''直接把note代入很危险，根据对方输入代入可能直接导致数据库内容泄露或者删除数据库，改成conn.execute("SELECT * FROM records WHERE note = ?",note)
+C4:
+区别在于sqlite3用的是？，pymysql用的是%s，如果把%s写给sqlite会报语法错误
+
+D
+#db.py
+import os
+import sqlite3
+
+DATA_FILE = os.path.join(os.path.dirname(__file__),"ledger.db")
+
+def connect():
+    conn = sqlite3.connect(DATA_FILE)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def init_db():
+    with connect() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS records(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                amount REAL NOT NULL,
+                note TEXT NOT NULL DEFAULT ''
+            )
+        """)
+
+#models.py
+from pydantic import BaseModel
+
+
+class RecordIn(BaseModel):
+    amount : float
+    note : str = ""
+
+class RecordPatch(BaseModel):
+    amount : float|None = None
+    note : str|None = None
+
+#main.py
+from fastapi import FastAPI, HTTPException
+from fastapi.params import Query
+from models import RecordIn ,RecordPatch
+from db import connect, init_db
+
+init_db()
+app = FastAPI()
+
+@app.get("/records")
+def list_record(
+    limit : int = Query(10,ge=1,le=100),
+    offset : int = Query(0,ge=0),
+    q : str|None = None
+):
+    texts = ""
+    values = []
+    if q:
+        texts = "WHERE note LIKE ?"
+        values.append(f"%{q}%")
+    with connect() as conn:
+        cur = conn.execute(f"SELECT * FROM records {texts} ORDER BY id LIMIT ? OFFSET ?",tuple(values+[limit,offset]))
+        result = cur.fetchall()
+        cur = conn.execute(f"SELECT COUNT(*) FROM records {texts} ORDER BY id LIMIT ? OFFSET ?",tuple(values+[limit,offset]))
+        count = cur.fetchone()
+    return {"total":count,"items":[dict(r) for r in result]}
+
+@app.get("/records/{record_id}")
+def get_record(record_id:int):
+    with connect() as conn:
+        cur = conn.execute("SELECT * FROM records WHERE id = ?",(record_id,))
+        row = cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404,detail="查不到对应数据")
+    return dict(row)
+
+@app.post("/records",status_code=201)
+def add_record(record:RecordIn):
+    with connect() as conn:
+        cur = conn.execute("INSERT INTO records(amount,note) VALUES (?,?)",(record.amount,record.note))
+        new_id = cur.lastrowid
+    return {"ok":True,"id":new_id}
+
+@app.put("/records/{record_id}")
+def put_record(record_id:int,record:RecordIn):
+    with connect() as conn:
+        cur = conn.execute("UPDATE records SET amount=?,note=? WHERE id=?", (record.amount, record.note, record_id))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404,detail="未找到数据")
+        cur = conn.execute("SELECT * FROM records WHERE id=?",(record_id,))
+    return dict(cur.fetchone())
+
+@app.patch("/records/{record_id}")
+def patch_record(record_id:int,patch:RecordPatch):
+    allow_keys = ["amount","note"]
+    changes = patch.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=400, detail="没有需要修改的数据")
+    keys,values = [],[]
+    for key,value in changes.items():
+        if key not in allow_keys:
+            raise HTTPException(status_code=400, detail="不认识的数据")
+        else:
+            keys.append(f"{key}=?")
+            values.append(value)
+    texts = ",".join(keys)
+    values.append(record_id)
+    with connect() as conn:
+        cur = conn.execute(f"UPDATE records SET {texts} WHERE id=?",tuple(values))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404,detail="未找到数据")
+        cur = conn.execute("SELECT * FROM records WHERE id=?", (record_id,))
+    return dict(cur.fetchone())
+
+@app.delete("/records/{record_id}",status_code=204)
+def delete_record(record_id:int):
+    with connect() as conn:
+        cur = conn.execute("DELETE FROM records WHERE id=?",(record_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404,detail="找不到文件")
+    return None

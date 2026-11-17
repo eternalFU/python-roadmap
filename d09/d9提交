@@ -1,0 +1,41 @@
+A1:1 -35.5 午饭 1
+A2:3行，1,2,3
+A3:0行
+A4:1行，因为NOT IN涉及到NULL时筛选的结果会是UNKNOWN,导致返回的一定是空集，NOT EXISTS不会
+A5:一样
+返回的都是两列数据，第一列是category_id，第二列是total，差别在第二种用了子查询，效率较低，实战应该优先使用第一种
+A6:1.错，还能出现在SELECT和FROM里
+2.错，必须需要给FROM后的子查询生成的表起名才能用
+3.错，NOT EXISTS只看存不存在，并不真的查询，所以SELECT 1和SELECT *效果是一样的
+
+B1:SELECT * FROM records WHERE amount = (SELECT MAX(amount) FROM records)
+B2:SELECT c.name FROM categories c WHERE NOT EXISTS(SELECT 1 FROM records r WHERE r.category_id = c.id)
+B3:SELECT c.name FROM categories c WHERE id NOT IN(SELECT category_id FROM records WHERE category_id IS NOT NULL)
+B4:
+SELECT * FROM (
+    SELECT c.name,SUM(CASE WHEN r.amount < 0 THEN r.amount ELSE 0 END) AS total
+    FROM categories c LEFT JOIN records r GROUP BY c.id,c.name
+) AS t
+WHERE total < -20
+B5:
+SELECT c.name,t.total FROM (
+    SELECT category_id,SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END) AS total
+    FROM records GROUP BY category_id
+) AS t
+JOIN categories c ON t.category_id = c.id
+WHERE t.total < (
+    SELECT AVG(amount) * 2 FROM records r2
+    WHERE r2.category_id = t.category_id
+)
+
+C1:1用得上，因为他是属于在WHERE后的范围查询，2用不上，使用函数后索引就失效了，3用不上，因为3用的是前模糊搜索，如果是饭%则可以使用索引
+C2:scan意味着没有使用索引，直接遍历了整张表，search表示用了索引，快速查找到了对应数据
+C3:每一轮循环都开启了一次连接，反复开启数据库可能存在安全问题等，可以改成
+with connect() as conn:
+    for item in items:
+        conn.execute("INSERT INTO records (amount, note) VALUES (?, ?)",
+                     (item["amount"], item["note"]))
+C4:一次插入1000条只会begin和commit一次，因此速度快，资源消耗低，但是如果存在一条插入错误，则全部都不会提交
+每次一个事务则相反，因为每次插入一条就提交，因此速度较慢，资源消耗相比之下较高，如果某一条插入失误不会影响前面已经插入提交的数据
+
+D1:

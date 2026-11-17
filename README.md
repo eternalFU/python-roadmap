@@ -25,23 +25,20 @@
 
 | 文件夹 | 内容 | 状态 |
 |---|---|---|
-| `d01_containers/` | 容器、dict 计数、推导式、异常类型 | ✅ 完成 |
-| `d02_file_sorted/` | 函数、文件读写、sorted / lambda | ✅ 完成 |
-| `d03_class/` | 类与对象、`__init__` / `self`、`TodoList` | ✅ 完成 |
-| `d04_module/` | 模块拆分、包、`if __name__`、命令行菜单 | 🔄 进行中 |
-| `d05_fastapi/` | FastAPI 从零重写（不抄 9 月的代码） | ⬜ 待开始 |
-| `mini_projects/ledger/` | 记账本：多文件 + JSON 持久化 | ⬜ 待开始 |
-
+| `d01_containers/` ~ `d04_module/` | 容器 / 函数 / 类 / 模块 | ✅ 完成 |
+| `d05_fastapi/` | FastAPI 起步（JSON 持久化 CRUD） | ✅ 完成 |
+| `d06_api/` | 完整 CRUD（Pydantic / 状态码 / 分页） | ✅ 完成 |
+| `d07_sql/` | SQL 版（聚合、JOIN、子查询、索引、事务） | ✅ 完成 |
+| `d10_mysql/` | MySQL 版（**当前主力**，含项目 README） | ✅ 完成 |
+| `mini_projects/ledger/` | 记账本 | ⏸ 暂停（并入 d10_mysql） |
+| `d08/`、`d09/` | 仅存提交记录，代码在 `d07_sql/` | — |
 ---
 
 ## 环境准备（只需做一次）
 
-```bat
-cd D:\python_project\python-roadmap
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
+# 不需要激活，直接用 venv 的解释器
+& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+& .\.venv\Scripts\python.exe -m uvicorn main:app --reload
 
 之后每次进项目，先激活：
 
@@ -68,14 +65,13 @@ d04: 模块拆分 + 命令行菜单
 
 ## 进度
 
-| 天 | 主题 | 得分 |
+| 天 | 主题 | 结果 |
 |---|---|---|
-| D0 | 微测 | 14.5 / 80 |
-| D1 | 容器 + 推导式 + 异常 | 58 / 90 |
-| D1 补 | 推导式双向翻译 | 16.5 / 21 |
-| D2 | 函数 + 文件 + 排序 | 49 / 90 |
-| D3 | 类与对象 | 76 / 90 |
-| D4 | 模块与包 | 进行中 |
+| D7 | SQL 起步（sqlite3） | 14.9 / 20 |
+| D8 | 聚合 + JOIN | 11.75 / 20（补考通过） |
+| D9 | 子查询 / 索引 / 事务 | 16.3 / 20 |
+| D10 | MySQL 打通 | ✅ 完成 |
+| D11 | 六接口迁 pymysql | ✅ 12 条验证全过 |
 
 ---
 

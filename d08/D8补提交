@@ -1,0 +1,43 @@
+1
+1.amount < 0
+2.amount > 0
+3.SUM(amount) WHERE amount < 0
+4.SUM(amount) WHERE amount > 0
+5.COALESCE(CASE WHEN amount > 0 THEN amount ELSE 0 END) + COALESCE(CASE WHEN amount < 0 THEN amount ELSE 0 END)
+
+2
+2.1
+1.records
+2.categories
+3.不会，因为左表是categories，所以聚合表时会把records里没有分类名的数据都去掉，就不会存在c.nane值为NULL的行了
+
+2.2
+@app.get("/stats/by-category")
+def stats_by_category():
+    with connect() as conn:
+        rows = conn.execute("""
+            SELECT COALESCE(c.name,'未分类') AS category,COUNT(*) AS n,COALESCE(SUM(r.amount),0) AS total
+            FROM records r LEFT JOIN categories c ON r.category_id = c.id
+            WHERE r.amount < 0 GROUP BY c.name ORDER BY total
+        """).fetchall()
+    return {"items": [dict(r) for r in rows]}
+
+3.
+1.A:返回表records每条记录的id,amount,note
+B:返回表records的note的种类有哪些
+C:返回表records每个id的amount总和
+A是每条记录一行
+
+2.amount前面没有加r.，如果c表也存在amount列，会导致系统不知道找哪个表的amount
+
+3.SELECT r.id,r.amount,r.note,COALESCE(c.name,'未分类') AS category
+FROM records r LEFT JOIN categories c ON r.category_id = c.id
+
+4.where, params = [], []
+if q:
+    where.append("note LIKE ?")
+    params.append(f"%{q}%")
+if category_id is not None:
+    where.append("category_id = ?")
+    params.append(category_id)
+where_sql = ("WHERE " + " AND ".join(where)) if where else ""

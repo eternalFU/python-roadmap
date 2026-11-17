@@ -1,0 +1,52 @@
+A1
+4行
+1 -60
+2 -12
+3 100
+NULL -5
+
+A2
+6 5
+
+A3
+100
+
+A4
+1 -60
+2 -12
+
+A5
+5 6
+
+A6
+1.错，一般where后面不能用sum
+2.错，不同category_id对应的note可能不同
+3.错，返回的是NULL
+
+B1
+SELECT c.name,SUM(amount) AS total FROM records r LEFT JOIN categories c ON r.category_id = c.id WHERE amount > 0 GROUP BY c.name ORDER BY total
+
+B2
+SELECT c.name,SUM(amount) AS total FROM records r LEFT JOIN categories c ON r.category_id = c.id WHERE amount > 0 GROUP BY c.name HAVING total < -20 ORDER BY total
+
+B3
+SELECT COALESCE(SUM(CASE WHEN amount < 0 THEN amount ELSE 0 END),0) AS expense,
+COALESCE(SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END),0) AS income FROM records
+
+B4
+SELECT r.id,SUM(amount),r.note,COALESCE(c.name,'未分类') FROM records r LEFT JOIN categories c ON r.category_id = c.id GROUP BY r.id,r.note,c.name
+
+B5
+SELECT c.name,COUNT(id) FROM categories c LEFT JOIN records r ON c.id = r.category_id GROUP BY c.id,c.name
+
+C1
+WHERE管分组前数据的条件，HAVING管分组后数据的条件，因为WHERE运行在SELECT前，此时聚合函数还没执行，例如SUM还无法获取到数据
+
+C2
+结果差在是否会把例如例如没有分类的数据也筛选出来，如果错用会导致数据过多或过少
+
+C3
+数所有数据的行数、数非NULL的分类的数量，数分类的种类数
+
+C4
+因为WHERE执行在SELECT之前，当执行WHERE的时候SELECT还没执行，所以还没有TOTAL这个属性，而ORDER在SELECT之后执行
