@@ -39,7 +39,7 @@ def get_record(record_id:int):
             cur.execute("SELECT * FROM records WHERE id = %s",(record_id,))
             row = cur.fetchone()
     if row is None:
-        raise HTTPException(status_code=404,detail="查不到对应数据")
+        raise HTTPException(status_code=404,detail="未找到数据")
     return row
 
 @app.get("/stats/by-category")
@@ -152,6 +152,6 @@ def delete_record(record_id:int):
         with conn.cursor() as cur:
             cur.execute("DELETE FROM records WHERE id=%s",(record_id,))
             if cur.rowcount == 0:
-                raise HTTPException(status_code=404,detail="找不到文件")
+                raise HTTPException(status_code=404,detail="未找到数据")
         conn.commit()
     return None
