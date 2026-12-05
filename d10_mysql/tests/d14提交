@@ -1,0 +1,166 @@
+1.
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+os.environ["DB_NAME"] = "ledger_test"
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from db import connect                # noqa: E402
+from main import app                  # noqa: E402
+
+
+@pytest.fixture()
+def client():
+    """每个用例拿到一个干净的客户端"""
+    return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def clean_records():
+    """每个用例开始前清空记录表（autouse = 自动生效，不用手写参数）"""
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM records")
+        conn.commit()
+    yield
+
+2.
+import pytest
+from main import app
+
+def test_list_records_returns_page_shape(client):
+    """列表接口：200 + total/items 两个键"""
+    resp = client.get("/records", params={"limit": 2})
+    assert resp.status_code == 200
+
+    body = resp.json()
+    assert set(body.keys()) == {"total", "items"}
+    assert isinstance(body["total"], int)
+    assert isinstance(body["items"], list)
+    assert len(body["items"]) <= 2
+
+def test_create_then_get(client):
+    resp = client.post("/records",json={"amount":-12.5,"note":"__pytest__新建"})
+    assert resp.status_code == 201
+
+    new_id = resp.json(client)["id"]
+    try:
+        got = client.get(f"/records/{new_id}")
+        assert got.status_code == 200
+        assert got.json()["note"] == "__pytest__新建"
+        assert float(got.json()["amount"]) == -12.5
+    finally:
+        client.delete(f"/records/{new_id}")
+
+def test_create_with_invalid_amount(client):
+    resp = client.post("/records",json={"amount":"abc"})
+    assert resp.status_code == 422
+
+    detail = resp.json()["detail"]
+    assert detail[0]["loc"] == ["body","amount"]
+    assert detail[0]["type"] == "float_parsing"
+
+@pytest.mark.parametrize("bad_limit",[0,-1,101,1000])
+def test_list_limit_out_of_range(client,bad_limit):
+    resp = client.get("/records",params={"limit":bad_limit})
+    assert resp.status_code == 422,f"limit={bad_limit} 应该 422，实际{resp.status_code}"
+
+def test_delete_twice_then_404():
+    resp = client.post("/records",json={"amount":-10,"note":"__pytest__"})
+    assert resp.status_code == 201
+    new_id = resp.json()["id"]
+    delete1 = client.delete(f"/records/{new_id}")
+    assert delete1.status_code == 204
+    assert delete1.text == ""
+    delete2 = client.delete(f"/records/{new_id}")
+    assert delete2.status_code == 404
+    assert "detail" in delete2.json()
+
+@pytest.mark.parametrize("bad_body",[
+    {"amount":"abc"},
+    {"amount":None},
+    {},
+])
+def test_create_invaild_amount(client,bad_body):
+    resp = client.post("/records",json=bad_body)
+    assert resp.status_code == 422
+
+3.
+PS D:\python_project\python-roadmap\d10_mysql> & ..\.venv\Scripts\python.exe -m pytest -v
+================================================= test session starts =================================================
+platform win32 -- Python 3.13.9, pytest-9.2.0, pluggy-1.7.0 -- D:\python_project\python-roadmap\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\python_project\python-roadmap\d10_mysql
+plugins: anyio-4.16.0
+collected 11 items
+
+tests/test_smoke.py::test_list_records_returns_page_shape PASSED                                                 [  9%]
+tests/test_smoke.py::test_create_then_get PASSED                                                                 [ 18%]
+tests/test_smoke.py::test_create_with_invalid_amount PASSED                                                      [ 27%]
+tests/test_smoke.py::test_list_limit_out_of_range[0] PASSED                                                      [ 36%]
+tests/test_smoke.py::test_list_limit_out_of_range[-1] PASSED                                                     [ 45%]
+tests/test_smoke.py::test_list_limit_out_of_range[101] PASSED                                                    [ 54%]
+tests/test_smoke.py::test_list_limit_out_of_range[1000] PASSED                                                   [ 63%]
+tests/test_smoke.py::test_delete_twice_then_404 PASSED                                                           [ 72%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body0] PASSED                                                [ 81%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body1] PASSED                                                [ 90%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body2] PASSED                                                [100%]
+
+================================================== warnings summary ===================================================
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\python_project\python-roadmap\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================================ 11 passed, 1 warning in 1.09s ============================================
+
+4.
+PS D:\python_project\python-roadmap\d10_mysql> mysql -u ledger -p ledger -e "SELECT COUNT(*) FROM records;"
+Enter password: ******
++----------+
+| COUNT(*) |
++----------+
+|        6 |
++----------+
+PS D:\python_project\python-roadmap\d10_mysql> & ..\.venv\Scripts\python.exe -m pytest -v
+================================================= test session starts =================================================
+platform win32 -- Python 3.13.9, pytest-9.2.0, pluggy-1.7.0 -- D:\python_project\python-roadmap\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: D:\python_project\python-roadmap\d10_mysql
+plugins: anyio-4.16.0
+collected 11 items
+
+tests/test_smoke.py::test_list_records_returns_page_shape PASSED                                                 [  9%]
+tests/test_smoke.py::test_create_then_get PASSED                                                                 [ 18%]
+tests/test_smoke.py::test_create_with_invalid_amount PASSED                                                      [ 27%]
+tests/test_smoke.py::test_list_limit_out_of_range[0] PASSED                                                      [ 36%]
+tests/test_smoke.py::test_list_limit_out_of_range[-1] PASSED                                                     [ 45%]
+tests/test_smoke.py::test_list_limit_out_of_range[101] PASSED                                                    [ 54%]
+tests/test_smoke.py::test_list_limit_out_of_range[1000] PASSED                                                   [ 63%]
+tests/test_smoke.py::test_delete_twice_then_404 PASSED                                                           [ 72%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body0] PASSED                                                [ 81%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body1] PASSED                                                [ 90%]
+tests/test_smoke.py::test_create_invaild_amount[bad_body2] PASSED                                                [100%]
+
+================================================== warnings summary ===================================================
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\python_project\python-roadmap\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================================ 11 passed, 1 warning in 1.15s ============================================
+PS D:\python_project\python-roadmap\d10_mysql> mysql -u ledger -p ledger -e "SELECT COUNT(*) FROM records;"
+Enter password: ******
++----------+
+| COUNT(*) |
++----------+
+|        6 |
++----------+
