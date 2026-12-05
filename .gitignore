@@ -12,5 +12,10 @@ data.json
 .vscode/
 .idea/
 .DS_Store
+
 *.db
 *.sqlite3
+
+report.html
+.pytest_cache/
+collect.txt
