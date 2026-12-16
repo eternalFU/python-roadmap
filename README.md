@@ -1,84 +1,60 @@
-# Python 学习记录
+# Python 后端项目集
 
-12 周从零到可就业的练习代码。**每天一个文件夹，代码必须能跑。**
+两个用 **FastAPI + MySQL** 写的后端项目，以及配套的 pytest 接口测试与部署配置。
 
-- 开始日期：2026-10-31
-- 目标岗位：软件测试（接口/自动化）→ 实施/MES → 后端开发
-- 每日投入：3 小时
-- 学习计划见 `D:\deepseek工作区\学习系统\`
+| 项目 | 目录 | 说明 | 测试 |
+|---|---|---|---|
+| 记账 API | [`ledger_api/`](ledger_api/) | 9 个接口：记录的增删改查、批量导入、分类统计、汇总统计、分页与关键词筛选 | 54 passed |
+| 工单系统 | [`tickets/`](tickets/) | 5 个接口：建单、分页/状态筛选、详情、状态机变更、变更审计日志 | 19 passed（18 业务 + 1 回滚实验） |
 
----
+## 技术栈
 
-## 每日节奏
+Python 3.13 · FastAPI · MySQL 8.4 · pymysql · pytest · nginx · systemd · WSL / Linux
 
-```
-晚上（谷时）：拿到第二天的讲义和练习
-白天：读讲义 → 做练习（不翻资料）→ 运行，看到正确输出
-晚上：提交答案 → 批改 → 更新台账
-```
+## 两个项目的关系
 
-**规则：每写完一段代码就运行一次。不跑等于没写。**
+两个项目用的是同一套架子：FastAPI 路由 + pymysql 参数化查询 + pytest 测试库隔离
+（独立测试库 + `conftest.py` 里的 `autouse` 清表 fixture） + 统一的状态码语义。
+差别在业务模型：**记账是流水账**（CRUD + 聚合统计），**工单是有状态流转的单据**
+（字典表状态机 + 事务化审计日志）。
 
----
-
-## 目录说明
-
-| 文件夹 | 内容 | 状态 |
-|---|---|---|
-| `d01_containers/` ~ `d04_module/` | 容器 / 函数 / 类 / 模块 | ✅ 完成 |
-| `d05_fastapi/` | FastAPI 起步（JSON 持久化 CRUD） | ✅ 完成 |
-| `d06_api/` | 完整 CRUD（Pydantic / 状态码 / 分页） | ✅ 完成 |
-| `d07_sql/` | SQL 版（聚合、JOIN、子查询、索引、事务） | ✅ 完成 |
-| `d10_mysql/` | MySQL 版（**当前主力**，含项目 README） | ✅ 完成 |
-| `mini_projects/ledger/` | 记账本 | ⏸ 暂停（并入 d10_mysql） |
-| `d08/`、`d09/` | 仅存提交记录，代码在 `d07_sql/` | — |
----
-
-## 环境准备（只需做一次）
-
-# 不需要激活，直接用 venv 的解释器
-& .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-& .\.venv\Scripts\python.exe -m uvicorn main:app --reload
-
-之后每次进项目，先激活：
-
-```bat
-.venv\Scripts\activate
-```
-
----
-
-## 提交规范
-
-每天至少一次 commit，信息写清"做了什么"：
+## 目录结构
 
 ```
-d01: dict 计数 + 推导式练习
-d02: 词频 Top3（文件 + sorted + lambda）
-d03: TodoList 类
-d04: 模块拆分 + 命令行菜单
+python-roadmap/
+├── ledger_api/          # 项目一：记账 API（含 README、DEPLOY.md、deploy/ 配置）
+├── tickets/             # 项目二：工单系统（含 README、tests/用例设计.md）
+├── archive/             # 学习期练习代码（容器 / 函数 / 类 / 模块 / SQL / FastAPI 起步）
+├── requirements.txt
+└── README.md
 ```
 
-不要写 `update`、`修改`、`a`。
+## 快速开始
 
----
+每个项目目录下各有自己的 README（含建库、配 `.env`、装依赖、起服务的完整步骤）。
+通用流程：
 
-## 进度
+```powershell
+cd <项目目录>
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload
+# 浏览器打开 http://127.0.0.1:8000/docs
+```
 
-| 天 | 主题 | 结果 |
-|---|---|---|
-| D7 | SQL 起步（sqlite3） | 14.9 / 20 |
-| D8 | 聚合 + JOIN | 11.75 / 20（补考通过） |
-| D9 | 子查询 / 索引 / 事务 | 16.3 / 20 |
-| D10 | MySQL 打通 | ✅ 完成 |
-| D11 | 六接口迁 pymysql | ✅ 12 条验证全过 |
+> 数据库账号密码写在各自目录的 `.env` 里（已在 `.gitignore` 中，不提交）。
+> 测试用独立库（`ledger_test` / `tickets_test`），不会碰正式数据。
 
----
+## 运行测试
 
-## 这个仓库的用途
+```powershell
+cd ledger_api
+..\.venv\Scripts\python.exe -m pytest -q    # 54 passed
 
-面试时可以直接打开：
+cd ..\tickets
+..\.venv\Scripts\python.exe -m pytest -q    # 19 passed
+```
 
-> "这是我三个月每天写的练习，从容器到 FastAPI，每个文件夹对应一天，都有提交记录。"
+## 关于 archive/
 
-**连续、真实、能点开**——这三点比代码写得多漂亮重要。
+`archive/` 里是学习期的练习代码和提交记录，按天存放（容器、函数、类、模块、SQL、
+FastAPI 起步），保留下来是为了留下真实的提交轨迹。**不用管它，看两个项目即可。**
